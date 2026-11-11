@@ -1,0 +1,30 @@
+groups:
+  - name: arika-frontend-alerts
+    rules:
+      - alert: FrontendServiceDown
+        expr: up{job="arika-frontend"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Arika Frontend SSR service is down"
+          description: "Next.js frontend container has been unreachable for more than 1 minute."
+
+      - alert: FrontendHighClientErrors
+        expr: sum(rate(arika_fe_client_errors_total[5m])) > 10
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Spike in frontend client errors"
+          description: "Frontend is receiving {{ $value | printf \"%.1f\" }} client errors per second."
+
+      - alert: FrontendPoorLCP
+        expr: >
+          histogram_quantile(0.75, sum(rate(arika_fe_web_vitals_duration_seconds_bucket{metric_name="LCP"}[10m])) by (le)) > 4.0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Poor 75th percentile Largest Contentful Paint (LCP)"
+          description: "Frontend P75 LCP is {{ $value | printf \"%.2f\" }}s (threshold: 4.0s for poor UX)."

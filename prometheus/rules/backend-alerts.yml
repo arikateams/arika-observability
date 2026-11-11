@@ -1,0 +1,42 @@
+groups:
+  - name: arika-backend-alerts
+    rules:
+      - alert: BackendServiceDown
+        expr: up{job="arika-backend"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Arika Backend service is unreachable"
+          description: "NestJS backend target has been down for more than 1 minute."
+
+      - alert: BackendHigh5xxErrorRate
+        expr: >
+          (sum(rate(http_requests_total{job="arika-backend", status_code=~"5.."}[5m]))
+          /
+          clamp_min(sum(rate(http_requests_total{job="arika-backend"}[5m])), 0.001)) * 100 > 5
+        for: 3m
+        labels:
+          severity: critical
+        annotations:
+          summary: "High HTTP 5xx error rate on backend"
+          description: "Backend HTTP 5xx error rate is {{ $value | printf \"%.2f\" }}% over the last 5 minutes."
+
+      - alert: BackendHighLatencyP95
+        expr: >
+          histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket{job="arika-backend"}[5m])) by (le)) > 2
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Backend 95th percentile latency exceeds 2 seconds"
+          description: "P95 response latency is {{ $value | printf \"%.2f\" }}s on backend routes."
+
+      - alert: BackendNodeEventLoopLag
+        expr: nodejs_eventloop_lag_seconds{job="arika-backend"} > 0.2
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Backend Node.js event loop lag high"
+          description: "Event loop lag is {{ $value | printf \"%.3f\" }}s, indicating CPU blocking or heavy sync work."

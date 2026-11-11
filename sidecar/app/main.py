@@ -263,3 +263,23 @@ async def ask_rag(payload: AskRagRequest) -> dict[str, str]:
         return {
             "answer": "RAG pipeline placeholder; no model was called.",
         }
+
+
+@app.post("/alerts")
+async def receive_alerts(request: Request) -> dict[str, str]:
+    try:
+        data = await request.json()
+        status = data.get("status", "unknown")
+        alerts = data.get("alerts", [])
+        logger.info(f"Received Alertmanager notification: status={status}, count={len(alerts)}")
+        for alert in alerts:
+            labels = alert.get("labels", {})
+            annotations = alert.get("annotations", {})
+            logger.info(
+                f"Alert: {labels.get('alertname')} [{labels.get('severity')}] - "
+                f"{annotations.get('summary')}: {annotations.get('description')}"
+            )
+        return {"status": "received", "count": str(len(alerts))}
+    except Exception as e:
+        logger.error(f"Error processing alert notification: {e}")
+        return {"status": "error", "message": str(e)}

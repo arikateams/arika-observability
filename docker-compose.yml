@@ -7,22 +7,47 @@ services:
       - ../arika-be/.env
     environment:
       NODE_ENV: production
-      PORT: 3000
+      PORT: 3001
     expose:
-      - "3000"
+      - "3001"
     networks:
-      - app_edge
+      app_edge:
+        aliases:
+          - arika-backend
+      monitoring:
+        aliases:
+          - arika-backend
     restart: unless-stopped
     healthcheck:
       test:
         - CMD
         - node
         - -e
-        - "fetch('http://127.0.0.1:3000/metrics').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+        - "fetch('http://127.0.0.1:3001/metrics').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
       interval: 15s
       timeout: 5s
       retries: 5
       start_period: 30s
+
+  arika-frontend:
+    build:
+      context: ../arika-fe
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:3001
+    ports:
+      - "127.0.0.1:3000:3000"
+    networks:
+      app_edge:
+        aliases:
+          - arika-frontend
+      monitoring:
+        aliases:
+          - arika-frontend
+    depends_on:
+      nestjs:
+        condition: service_healthy
+    restart: unless-stopped
 
   nginx:
     image: nginx:1.28-alpine
@@ -80,12 +105,64 @@ services:
       - --storage.tsdb.retention.time=15d
     volumes:
       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/rules:/etc/prometheus/rules:ro
       - prometheus_data:/prometheus
     networks:
       - monitoring
+      - app_edge
     depends_on:
       python-sidecar:
         condition: service_healthy
+      alertmanager:
+        condition: service_started
+    restart: unless-stopped
+
+  alertmanager:
+    image: prom/alertmanager:v0.28.0
+    ports:
+      - "127.0.0.1:${ALERTMANAGER_HOST_PORT:-9093}:9093"
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+    volumes:
+      - ./alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager_data:/alertmanager
+    networks:
+      - monitoring
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    ports:
+      - "127.0.0.1:${GRAFANA_HOST_PORT:-3005}:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=${GRAFANA_ADMIN_USER:-admin}
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-admin}
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - ./grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./grafana/dashboards:/etc/grafana/provisioning/dashboards/json:ro
+      - grafana_data:/var/lib/grafana
+    networks:
+      - monitoring
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
+  node-exporter:
+    image: prom/node-exporter:v1.9.0
+    ports:
+      - "127.0.0.1:${NODE_EXPORTER_HOST_PORT:-9100}:9100"
+    command:
+      - --path.procfs=/host/proc
+      - --path.sysfs=/host/sys
+      - --collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+    networks:
+      - monitoring
     restart: unless-stopped
 
 networks:
@@ -96,7 +173,7 @@ networks:
         - subnet: 172.30.0.0/24
   monitoring:
     driver: bridge
-    internal: true
+    internal: false
     ipam:
       config:
         - subnet: 172.31.0.0/24
@@ -105,3 +182,5 @@ networks:
 
 volumes:
   prometheus_data:
+  alertmanager_data:
+  grafana_data:
