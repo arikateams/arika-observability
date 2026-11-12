@@ -25,10 +25,10 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("arika.metrics")
 
 NGINX_STATUS_URL: Final = os.getenv(
-    "NGINX_STATUS_URL", "http://nginx/nginx_status"
+    "NGINX_STATUS_URL", "http://127.0.0.1:80/nginx_status"
 )
 NEST_METRICS_URL: Final = os.getenv(
-    "NEST_METRICS_URL", "http://nginx/metrics"
+    "NEST_METRICS_URL", "http://127.0.0.1:3001/metrics"
 )
 NGINX_HOST_HEADER: Final = os.getenv("NGINX_HOST_HEADER", "")
 HTTP_TIMEOUT_SECONDS: Final = float(os.getenv("HTTP_TIMEOUT_SECONDS", "5"))

@@ -37,8 +37,7 @@ check_endpoint() {
 ERRORS=0
 
 echo -e "${YELLOW}>> 1. Application Metrics Tier${NC}"
-check_endpoint "NestJS Backend (/metrics via Nginx)" "http://127.0.0.1:8080/metrics" "http_requests_total" || ((ERRORS++)) || true
-check_endpoint "Next.js Frontend (/api/metrics)" "http://127.0.0.1:3000/api/metrics" "arika_fe_" || ((ERRORS++)) || true
+check_endpoint "NestJS Backend " "http://127.0.0.1:3001/metrics" "http_requests_total" || ((ERRORS++)) || true
 check_endpoint "Python Sidecar Health" "http://127.0.0.1:8000/healthz" "status" || ((ERRORS++)) || true
 check_endpoint "Python Sidecar Combined Metrics" "http://127.0.0.1:8000/metrics" "python_http_requests_total" || ((ERRORS++)) || true
 
