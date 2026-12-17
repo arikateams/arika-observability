@@ -1,0 +1,18 @@
+---
+- name: Bootstrap Arika host and configure reverse proxy
+  hosts: all
+  become: true
+  serial: 1
+  pre_tasks:
+    - name: Require the deploy user's public SSH key
+      ansible.builtin.assert:
+        that:
+          - arika_deploy_ssh_public_key is defined
+          - arika_deploy_ssh_public_key | trim | length > 0
+          - arika_deploy_ssh_public_key != "REPLACE_WITH_SSH_PUBLIC_KEY"
+        fail_msg: >-
+          Set arika_deploy_ssh_public_key in the ignored hosts.yml inventory
+          before bootstrapping the host.
+  roles:
+    - host_bootstrap
+    - nginx_proxy

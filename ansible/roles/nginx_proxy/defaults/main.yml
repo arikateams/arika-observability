@@ -1,0 +1,9 @@
+---
+arika_frontend_server_name: "arika.com.ng www.arika.com.ng"
+arika_api_server_name: "api.arika.com.ng"
+arika_frontend_upstream: "127.0.0.1:3000"
+arika_backend_upstream: "127.0.0.1:3001"
+arika_metrics_allowed_cidrs:
+  - 127.0.0.1
+  - "::1"
+arika_client_max_body_size: 20m

@@ -1,0 +1,38 @@
+groups:
+  - name: system-host-alerts
+    rules:
+      - alert: HostNodeExporterDown
+        expr: up{job="node-exporter"} == 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Node Exporter is unreachable"
+          description: "Cannot retrieve host infrastructure metrics."
+
+      - alert: HostHighCpuLoad
+        expr: 100 - (avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 85
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Host CPU utilization > 85%"
+          description: "CPU utilization has stayed above 85% for 5 minutes."
+
+      - alert: HostHighMemoryUsage
+        expr: (node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes) / node_memory_MemTotal_bytes * 100 > 90
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Host Memory usage > 90%"
+          description: "Available RAM is below 10% on the host."
+
+      - alert: HostDiskLowSpace
+        expr: (node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"} * 100) < 15
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Root filesystem space < 15%"
+          description: "Root disk volume has less than 15% available free space."

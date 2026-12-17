@@ -1,0 +1,48 @@
+groups:
+  - name: arika-slo
+    interval: 30s
+    rules:
+      - record: arika_service_availability_ratio_30d
+        expr: |
+          1 - (
+            sum(increase(nginx_http_response_count_total{status=~"5.."}[30d]))
+            /
+            clamp_min(sum(increase(nginx_http_response_count_total[30d])), 1)
+          )
+
+      - record: arika_error_budget_remaining_ratio_30d
+        expr: |
+          (
+            0.005
+            -
+            (
+              sum(increase(nginx_http_response_count_total{status=~"5.."}[30d]))
+              /
+              clamp_min(sum(increase(nginx_http_response_count_total[30d])), 1)
+            )
+          ) / 0.005
+
+      - alert: BackendErrorBudgetBurnFast
+        expr: |
+          (
+            sum(rate(nginx_http_response_count_total{status=~"5.."}[5m]))
+            /
+            clamp_min(sum(rate(nginx_http_response_count_total[5m])), 0.001)
+          ) > (14.4 * 0.005)
+        for: 5m
+        labels:
+          severity: critical
+          slo: availability
+        annotations:
+          summary: "Backend availability SLO is burning error budget rapidly"
+          description: "The 5xx ratio is above the 14.4x fast-burn threshold for the 99.5% availability SLO."
+
+      - alert: BackendErrorBudgetDepleted
+        expr: arika_error_budget_remaining_ratio_30d <= 0
+        for: 5m
+        labels:
+          severity: critical
+          slo: availability
+        annotations:
+          summary: "Backend 99.5% availability error budget is depleted"
+          description: "The 30-day error budget is exhausted. Feature deployments should be paused until the policy owner approves recovery work."

@@ -1,0 +1,153 @@
+---
+- name: Require Ubuntu 22.04 or 24.04
+  ansible.builtin.assert:
+    that:
+      - ansible_distribution == "Ubuntu"
+      - ansible_distribution_major_version in ["22", "24"]
+    fail_msg: "Host bootstrap supports Ubuntu 22.04 and 24.04."
+
+- name: Install APT prerequisites
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - curl
+      - gnupg
+      - python3-debian
+      - sudo
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Ensure APT keyring directory exists
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install Docker signing key
+  ansible.builtin.get_url:
+    url: https://download.docker.com/linux/ubuntu/gpg
+    dest: /etc/apt/keyrings/docker.asc
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Configure Docker APT repository
+  ansible.builtin.deb822_repository:
+    name: docker
+    types:
+      - deb
+    uris: https://download.docker.com/linux/ubuntu
+    suites: "{{ ansible_distribution_release }}"
+    components:
+      - stable
+    signed_by: /etc/apt/keyrings/docker.asc
+
+- name: Install NodeSource signing key
+  ansible.builtin.get_url:
+    url: https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key
+    dest: /etc/apt/keyrings/nodesource.asc
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Configure NodeSource APT repository
+  ansible.builtin.deb822_repository:
+    name: nodesource
+    types:
+      - deb
+    uris: "https://deb.nodesource.com/node_{{ arika_node_major_version }}.x"
+    suites: nodistro
+    components:
+      - main
+    signed_by: /etc/apt/keyrings/nodesource.asc
+
+- name: Install Node.js, Docker Engine, and Compose plugin
+  ansible.builtin.apt:
+    name:
+      - nodejs
+      - docker-ce
+      - docker-ce-cli
+      - containerd.io
+      - docker-buildx-plugin
+      - docker-compose-plugin
+    state: present
+    update_cache: true
+
+- name: Enable and start Docker
+  ansible.builtin.service:
+    name: docker
+    state: started
+    enabled: true
+
+- name: Check whether PM2 is installed
+  ansible.builtin.command: npm list --global pm2 --depth=0
+  register: arika_pm2_status
+  changed_when: false
+  failed_when: false
+
+- name: Install PM2 globally
+  ansible.builtin.command: npm install --global pm2
+  when: arika_pm2_status.rc != 0
+
+- name: Create the Arika deployment user
+  ansible.builtin.user:
+    name: "{{ arika_deploy_user }}"
+    shell: /bin/bash
+    create_home: true
+    groups: "{{ arika_deploy_groups }}"
+    append: true
+    password_lock: true
+
+- name: Configure PM2 systemd startup for the deployment user
+  ansible.builtin.command:
+    cmd: "pm2 startup systemd -u {{ arika_deploy_user }} --hp /home/{{ arika_deploy_user }}"
+    creates: "/etc/systemd/system/pm2-{{ arika_deploy_user }}.service"
+  environment:
+    PATH: /usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+- name: Ensure the deployment user's SSH directory exists
+  ansible.builtin.file:
+    path: "/home/{{ arika_deploy_user }}/.ssh"
+    state: directory
+    owner: "{{ arika_deploy_user }}"
+    group: "{{ arika_deploy_user }}"
+    mode: "0700"
+
+- name: Install the deployment user's SSH public key
+  ansible.builtin.lineinfile:
+    path: "/home/{{ arika_deploy_user }}/.ssh/authorized_keys"
+    line: "{{ arika_deploy_ssh_public_key | trim }}"
+    create: true
+    owner: "{{ arika_deploy_user }}"
+    group: "{{ arika_deploy_user }}"
+    mode: "0600"
+
+- name: Grant passwordless sudo to the deployment user
+  ansible.builtin.copy:
+    dest: "/etc/sudoers.d/{{ arika_deploy_user }}"
+    content: "{{ arika_deploy_user }} ALL=(ALL) NOPASSWD:ALL\n"
+    owner: root
+    group: root
+    mode: "0440"
+    validate: /usr/sbin/visudo -cf %s
+
+- name: Lock the root account password
+  ansible.builtin.user:
+    name: root
+    password_lock: true
+
+- name: Disallow password-based root SSH login
+  ansible.builtin.copy:
+    dest: /etc/ssh/sshd_config.d/90-arika-hardening.conf
+    content: "PermitRootLogin prohibit-password\n"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload SSH
+
+- name: Validate SSH daemon configuration
+  ansible.builtin.command: sshd -t
+  changed_when: false

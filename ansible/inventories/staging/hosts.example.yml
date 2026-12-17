@@ -1,0 +1,10 @@
+---
+all:
+  vars:
+    arika_deploy_ssh_public_key: "REPLACE_WITH_SSH_PUBLIC_KEY"
+  children:
+    staging:
+      hosts:
+        arika-staging:
+          ansible_host: 198.51.100.10
+          ansible_user: ubuntu

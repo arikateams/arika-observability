@@ -1,0 +1,31 @@
+server:
+  http_listen_port: 9080
+  grpc_listen_port: 0
+
+positions:
+  filename: /tmp/promtail-positions.yaml
+
+clients:
+  - url: http://loki:3100/loki/api/v1/push
+
+scrape_configs:
+  - job_name: nginx-access
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          job: nginx-access
+          host: arika
+          __path__: /var/log/nginx/access.log
+    pipeline_stages:
+      - regex:
+          expression: '^(?P<masked_ip>[0-9a-fA-F:.]+) .* \[(?P<timestamp>[^\]]+)\] "(?P<method>[A-Z]+) (?P<path>[^\s?"]+)(?:\?[^\s"]*)?[^"]*" (?P<status>\d{3}) .*'
+      - replace:
+          expression: '(?m)^([0-9a-fA-F:.]+)'
+          replace: '[masked-ip]'
+      - replace:
+          expression: '(?i)(authorization|cookie|token|password|secret|api_key)=[^ ]+'
+          replace: '$1=[REDACTED]'
+      - labels:
+          method:
+          status:

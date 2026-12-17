@@ -1,0 +1,5 @@
+---
+- name: Reload SSH
+  ansible.builtin.service:
+    name: "{{ arika_ssh_service_name }}"
+    state: reloaded

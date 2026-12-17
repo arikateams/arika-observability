@@ -1,0 +1,138 @@
+{
+  "annotations": { "list": [] },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [],
+  "liveNow": false,
+  "panels": [
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 },
+      "id": 1,
+      "title": "Core Web Vitals (Real User Monitoring)",
+      "type": "row"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": { "fillOpacity": 15, "lineWidth": 2 },
+          "unit": "s"
+        }
+      },
+      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 1 },
+      "id": 2,
+      "title": "Largest Contentful Paint (LCP p75)",
+      "type": "timeseries",
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.75, sum(rate(arika_fe_web_vitals_duration_seconds_bucket{metric_name=\"LCP\"}[5m])) by (le))",
+          "legendFormat": "LCP p75 (<2.5s good, >4s poor)"
+        }
+      ]
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": { "fillOpacity": 15, "lineWidth": 2 },
+          "unit": "s"
+        }
+      },
+      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 1 },
+      "id": 3,
+      "title": "Interaction to Next Paint (INP p75)",
+      "type": "timeseries",
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.75, sum(rate(arika_fe_web_vitals_duration_seconds_bucket{metric_name=\"INP\"}[5m])) by (le))",
+          "legendFormat": "INP p75 (<200ms good)"
+        }
+      ]
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": { "fillOpacity": 15, "lineWidth": 2 },
+          "unit": "short"
+        }
+      },
+      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 1 },
+      "id": 4,
+      "title": "Cumulative Layout Shift (CLS p75)",
+      "type": "timeseries",
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.75, sum(rate(arika_fe_web_vitals_duration_seconds_bucket{metric_name=\"CLS\"}[5m])) by (le))",
+          "legendFormat": "CLS p75 (<0.1 good)"
+        }
+      ]
+    },
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 9 },
+      "id": 5,
+      "title": "Next.js SSR Runtime Metrics",
+      "type": "row"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": { "fillOpacity": 15, "lineWidth": 2 },
+          "unit": "bytes"
+        }
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 10 },
+      "id": 6,
+      "title": "Next.js Memory Utilization",
+      "type": "timeseries",
+      "targets": [
+        {
+          "expr": "arika_fe_nodejs_heap_size_used_bytes",
+          "legendFormat": "Used Heap"
+        },
+        {
+          "expr": "arika_fe_process_resident_memory_bytes",
+          "legendFormat": "Resident Set Size (RSS)"
+        }
+      ]
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": { "fillOpacity": 15, "lineWidth": 2 },
+          "unit": "short"
+        }
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 10 },
+      "id": 7,
+      "title": "Client-side Errors Reported",
+      "type": "timeseries",
+      "targets": [
+        {
+          "expr": "sum(rate(arika_fe_client_errors_total[1m])) by (error_type)",
+          "legendFormat": "{{error_type}}"
+        }
+      ]
+    }
+  ],
+  "refresh": "10s",
+  "schemaVersion": 38,
+  "style": "dark",
+  "tags": ["arika", "frontend", "nextjs"],
+  "time": { "from": "now-30m", "to": "now" },
+  "timezone": "browser",
+  "title": "Arika Frontend (Next.js & Web Vitals)",
+  "uid": "arika-frontend-overview",
+  "version": 1
+}

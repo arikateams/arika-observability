@@ -1,0 +1,63 @@
+---
+- name: Require a Debian-family host
+  ansible.builtin.assert:
+    that:
+      - ansible_os_family == "Debian"
+    fail_msg: "The Arika Nginx role currently supports Debian and Ubuntu hosts."
+
+- name: Install Nginx
+  ansible.builtin.package:
+    name: nginx
+    state: present
+
+- name: Remove the default Nginx site
+  ansible.builtin.file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+  notify: Reload Nginx
+
+- name: Initialize frontend active upstream
+  ansible.builtin.copy:
+    dest: /etc/nginx/conf.d/arika-frontend-upstream.conf
+    content: "server {{ arika_frontend_upstream }};\n"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload Nginx
+
+- name: Initialize backend active upstream
+  ansible.builtin.copy:
+    dest: /etc/nginx/conf.d/arika-backend-upstream.conf
+    content: "server {{ arika_backend_upstream }};\n"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload Nginx
+
+- name: Install Arika reverse-proxy configuration
+  ansible.builtin.template:
+    src: arika.conf.j2
+    dest: /etc/nginx/sites-available/arika.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload Nginx
+
+- name: Enable Arika reverse-proxy configuration
+  ansible.builtin.file:
+    src: /etc/nginx/sites-available/arika.conf
+    dest: /etc/nginx/sites-enabled/arika.conf
+    state: link
+    owner: root
+    group: root
+  notify: Reload Nginx
+
+- name: Validate Nginx configuration
+  ansible.builtin.command: nginx -t
+  changed_when: false
+
+- name: Ensure Nginx is enabled and running
+  ansible.builtin.service:
+    name: nginx
+    state: started
+    enabled: true

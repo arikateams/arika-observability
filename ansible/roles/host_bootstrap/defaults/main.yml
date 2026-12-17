@@ -1,0 +1,7 @@
+---
+arika_deploy_user: arika
+arika_deploy_groups:
+  - sudo
+  - docker
+arika_node_major_version: "22"
+arika_ssh_service_name: ssh

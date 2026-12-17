@@ -1,0 +1,27 @@
+global:
+  resolve_timeout: 5m
+
+route:
+  group_by: ['alertname', 'job', 'severity']
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  receiver: default
+
+inhibit_rules:
+  # If a host or service is completely down, mute high latency / error rate alerts for it
+  - source_match:
+      severity: critical
+      alertname: BackendServiceDown
+    target_match_re:
+      alertname: ^Backend(High5xxErrorRate|HighLatencyP95|NodeEventLoopLag)$
+    equal: ['job']
+  - source_match:
+      severity: critical
+      alertname: FrontendServiceDown
+    target_match_re:
+      alertname: ^Frontend(HighClientErrors|PoorLCP)$
+    equal: ['job']
+
+receivers:
+  - name: default
